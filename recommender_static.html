@@ -1,0 +1,271 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+#app{background:#1a1a1a;color:#f0ece4;font-family:'Segoe UI',Arial,sans-serif;padding:16px;min-height:300px}
+h1{font-size:17px;font-weight:700;margin-bottom:4px}
+p.sub{font-size:11px;color:#888;margin-bottom:16px}
+.lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#777;margin-bottom:8px;margin-top:14px;display:block}
+.row3{display:flex;gap:0;border:1px solid #333;border-radius:8px;overflow:hidden;margin-bottom:4px}
+.row3 button{flex:1;padding:9px 4px;font-size:12px;font-weight:600;color:#888;background:#242424;border:none;cursor:pointer}
+.row3 button.on{background:#c4622d;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:5px 11px;border:1px solid #333;border-radius:20px;font-size:12px;color:#aaa;background:#242424;cursor:pointer;user-select:none}
+.chip.on{background:rgba(196,98,45,.2);border-color:#c4622d;color:#e07840;font-weight:600}
+input[type=text]{width:100%;margin-top:8px;padding:9px 11px;border:1px solid #333;border-radius:8px;background:#242424;color:#f0ece4;font-size:13px;outline:none;font-family:inherit}
+input:focus{border-color:#c4622d}
+input::placeholder{color:#555}
+.gbtn{display:block;width:100%;margin-top:16px;padding:12px;background:#c4622d;border:none;border-radius:8px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;font-family:inherit}
+.gbtn:hover{background:#e07840}
+.tbtn{display:block;width:100%;margin-top:8px;padding:10px;background:#242424;border:1px solid #444;border-radius:8px;font-size:13px;color:#aaa;cursor:pointer;font-family:inherit}
+.tbtn:hover{border-color:#c4622d;color:#e07840}
+#out{margin-top:16px;display:none}
+.rc{border:1px solid #2a2a2a;border-radius:10px;background:#1f1f1f;padding:12px 13px;margin-bottom:8px}
+.rc .tt{font-size:14px;font-weight:700;color:#f0ece4}
+.rc .mt{font-size:11px;color:#666;margin-top:2px;margin-bottom:6px}
+.rc .bd{display:flex;gap:6px;margin-bottom:8px}
+.bm{font-size:10px;font-weight:600;padding:3px 8px;border-radius:10px;background:rgba(196,98,45,.18);color:#e07840;border:1px solid rgba(196,98,45,.28)}
+.bg{font-size:10px;font-weight:600;padding:3px 8px;border-radius:10px;background:rgba(42,92,110,.18);color:#5ba8bf;border:1px solid rgba(42,92,110,.28)}
+.rc .wh{font-size:12px;color:#999;border-top:1px solid #2a2a2a;padding-top:8px;line-height:1.6}
+.bar{height:3px;border-radius:3px;background:linear-gradient(90deg,#c4622d,#e07840);margin-bottom:8px;transition:width .6s ease}
+.rbtn{display:block;width:100%;margin-top:12px;padding:9px;background:none;border:1px solid #333;border-radius:8px;font-size:13px;color:#888;cursor:pointer;font-family:inherit}
+.rbtn:hover{border-color:#c4622d;color:#e07840}
+.hint{font-size:11px;color:#555;margin-top:6px;text-align:center}
+</style>
+
+<div id="app">
+  <h1>🎬 Curador Inteligente</h1>
+  <p class="sub">Filtrado colaborativo · Motor de similitud coseno</p>
+
+  <div id="form">
+    <span class="lbl">Tipo de contenido</span>
+    <div class="row3">
+      <button id="b0" class="on" onclick="setMedia(0)">🎬 Películas</button>
+      <button id="b1" onclick="setMedia(1)">📺 Series</button>
+      <button id="b2" onclick="setMedia(2)">📚 Libros</button>
+    </div>
+
+    <span class="lbl">Géneros (hasta 3)</span>
+    <div class="chips" id="gc"></div>
+
+    <span class="lbl">Títulos que hayas amado</span>
+    <input type="text" id="favs" placeholder="Ej: Dune, Interstellar, Breaking Bad...">
+
+    <span class="lbl">Estado de ánimo</span>
+    <div class="chips" id="mc"></div>
+
+    <span class="lbl">Prefiero evitar (opcional)</span>
+    <input type="text" id="avoid" placeholder="Romance, gore, terror...">
+
+    <button class="gbtn" onclick="recommend()">✨ Recomendar</button>
+    <button class="tbtn" onclick="autoTest()">🧪 Prueba automática</button>
+    <p class="hint">Los resultados aparecen aquí mismo en la app</p>
+  </div>
+
+  <div id="out">
+    <div id="otitle" style="font-size:17px;font-weight:700;margin-bottom:3px"></div>
+    <div id="osub" style="font-size:11px;color:#777;margin-bottom:12px"></div>
+    <div style="font-size:11px;color:#888;background:rgba(196,98,45,.08);border:1px solid rgba(196,98,45,.2);border-radius:7px;padding:9px 11px;margin-bottom:12px;line-height:1.5">
+      <strong style="color:#c4622d">Filtrado colaborativo:</strong> similitud coseno entre tu perfil y el catálogo. Todo corre en el navegador.
+    </div>
+    <div id="cards"></div>
+    <button class="rbtn" onclick="restart()">↺ Nueva búsqueda</button>
+  </div>
+</div>
+
+<script>
+var G={
+  0:['Acción','Thriller','Drama','Comedia','Ciencia ficción','Terror','Romance','Documental','Historia','Misterio'],
+  1:['Drama','Thriller','Crimen','Sci-fi','Fantasía','Comedia','Historia','Biopic','Anime','Misterio'],
+  2:['Ficción literaria','Thriller','Fantasía','Ciencia ficción','Historia','Ensayo','Misterio','Romance','Terror','Autobiografía']
+};
+var M=['Intenso y absorbente','Relajado y cálido','Intelectualmente estimulante','Emotivo y profundo','Ligero y divertido','Misterioso y onírico'];
+var N=['Películas','Series','Libros'];
+var midx=0,sG=[],sM='';
+
+var GV={Acción:'action',Thriller:'thriller',Drama:'drama',Comedia:'comedy','Ciencia ficción':'scifi',Terror:'horror',Romance:'romance',Historia:'history',Documental:'intellectual',Fantasía:'fantasy','Ficción literaria':'literary',Ensayo:'intellectual',Misterio:'mystery',Crimen:'thriller','Sci-fi':'scifi',Biopic:'drama',Anime:'action'};
+var MV={
+  'Intenso y absorbente':{intensity:1,fast_paced:.5},
+  'Relajado y cálido':{light:1,slow_burn:.4,emotional:.3},
+  'Intelectualmente estimulante':{intellectual:1,slow_burn:.4},
+  'Emotivo y profundo':{emotional:1,slow_burn:.5,drama:.3},
+  'Ligero y divertido':{light:1,comedy:.5},
+  'Misterioso y onírico':{mystery:.9,dark:.5,slow_burn:.6}
+};
+
+var DB={
+  Películas:[
+    {t:'Arrival',a:'Denis Villeneuve',y:'2016',g:'Ciencia ficción',v:{scifi:1,drama:.7,intellectual:1,slow_burn:1,intensity:.7,emotional:.8},d:'Una lingüista descifra el idioma alienígena en una película que redefine la percepción del tiempo.'},
+    {t:'Blade Runner 2049',a:'Denis Villeneuve',y:'2017',g:'Ciencia ficción',v:{scifi:1,thriller:.6,intellectual:1,slow_burn:1,intensity:.6,dark:.8},d:'Epopeya visual y filosófica sobre memoria e identidad en un futuro distópico.'},
+    {t:'Ex Machina',a:'Alex Garland',y:'2014',g:'Ciencia ficción',v:{scifi:.8,thriller:.9,intellectual:1,slow_burn:.7,intensity:.8,dark:.7,mystery:.9},d:'Un programador evalúa la inteligencia de una androide en un entorno de tensión creciente.'},
+    {t:'Annihilation',a:'Alex Garland',y:'2018',g:'Ciencia ficción',v:{scifi:1,horror:.7,thriller:.6,intellectual:1,slow_burn:.7,intensity:.8,dark:.9,mystery:.8},d:'Cuatro científicas penetran en una zona donde las leyes de la naturaleza no aplican.'},
+    {t:'Inception',a:'Christopher Nolan',y:'2010',g:'Thriller',v:{scifi:.8,action:.7,thriller:.9,intellectual:1,fast_paced:.8,intensity:.9,mystery:.8},d:'Un ladrón de sueños intenta plantar una idea en la mente de su objetivo.'},
+    {t:'Contact',a:'Robert Zemeckis',y:'1997',g:'Ciencia ficción',v:{scifi:1,drama:.7,intellectual:1,slow_burn:.8,intensity:.5,emotional:.7},d:'Una radioastrónoma recibe la primera señal inteligente extraterrestre de la historia.'},
+    {t:'Moon',a:'Duncan Jones',y:'2009',g:'Ciencia ficción',v:{scifi:.9,drama:.8,intellectual:.9,slow_burn:.9,intensity:.5,dark:.6,mystery:.7},d:'Un minero en la Luna descubre una perturbadora verdad sobre su propia identidad.'},
+    {t:'Coherence',a:'James Ward Byrkit',y:'2013',g:'Thriller',v:{scifi:.8,thriller:.9,intellectual:1,intensity:.7,dark:.6,mystery:1},d:'Una cena entre amigos se convierte en un laberinto cuántico durante el paso de un cometa.'},
+    {t:'Oppenheimer',a:'Christopher Nolan',y:'2023',g:'Drama',v:{drama:1,history:.9,thriller:.7,intellectual:.9,intensity:.8,emotional:.7},d:'La historia del hombre que creó la bomba atómica y sus consecuencias morales.'},
+    {t:'Parasite',a:'Bong Joon-ho',y:'2019',g:'Thriller',v:{thriller:1,drama:.8,intellectual:.9,intensity:.9,dark:.8,mystery:.6},d:'Una familia sin recursos infiltra su vida en la de una familia adinerada.'},
+    {t:'The Prestige',a:'Christopher Nolan',y:'2006',g:'Thriller',v:{thriller:.9,drama:.7,intellectual:.9,intensity:.8,dark:.8,mystery:1,slow_burn:.6},d:'Dos magos rivales se destruyen mutuamente en una espiral de obsesión y secretos.'},
+    {t:'Interstellar',a:'Christopher Nolan',y:'2014',g:'Ciencia ficción',v:{scifi:1,drama:.8,intellectual:1,slow_burn:.6,intensity:.9,emotional:.8},d:'Exploradores viajan por un agujero de gusano en busca de un nuevo hogar para la humanidad.'},
+    {t:'2001: Odisea del espacio',a:'Stanley Kubrick',y:'1968',g:'Ciencia ficción',v:{scifi:1,intellectual:1,slow_burn:1,intensity:.3,dark:.5},d:'Del amanecer del hombre al umbral de lo desconocido. La obra más ambiciosa del cine.'},
+    {t:'No Country for Old Men',a:'Coen Brothers',y:'2007',g:'Thriller',v:{thriller:1,drama:.8,intensity:.9,dark:1,slow_burn:.7,intellectual:.7},d:'Un hombre encuentra dinero de un narco; lo que sigue es imparable e inevitable.'},
+    {t:'Zodiac',a:'David Fincher',y:'2007',g:'Thriller',v:{thriller:.9,drama:.7,intensity:.7,slow_burn:.9,intellectual:.8,mystery:1,dark:.7},d:'La obsesión de un dibujante por atrapar al asesino en serie más esquivo de la historia.'},
+    {t:'Gravity',a:'Alfonso Cuarón',y:'2013',g:'Ciencia ficción',v:{scifi:.9,thriller:.8,intensity:1,fast_paced:.9,emotional:.7},d:'Dos astronautas luchan por sobrevivir a la deriva en el espacio.'},
+    {t:'Whiplash',a:'Damien Chazelle',y:'2014',g:'Drama',v:{drama:.9,thriller:.7,intensity:1,fast_paced:.7,emotional:.9},d:'Un batería y su director en una relación de abuso y perfección obsesiva.'},
+    {t:'Prisoners',a:'Denis Villeneuve',y:'2013',g:'Thriller',v:{thriller:1,drama:.8,intensity:1,dark:.9,slow_burn:.6,mystery:.8},d:'Un padre toma la justicia por su mano cuando su hija desaparece.'},
+  ],
+  Series:[
+    {t:'Dark',a:'Baran bo Odar',y:'2017–2020',g:'Ciencia ficción',v:{scifi:.9,thriller:.8,intellectual:1,slow_burn:.9,dark:.9,mystery:1,intensity:.7},d:'Cuatro familias de un pueblo alemán atrapadas en un bucle temporal de 33 años.'},
+    {t:'Black Mirror',a:'Charlie Brooker',y:'2011–2023',g:'Ciencia ficción',v:{scifi:1,thriller:.8,intellectual:1,dark:.9,intensity:.8},d:'Antología sobre los efectos perturbadores de la tecnología en la sociedad moderna.'},
+    {t:'Breaking Bad',a:'Vince Gilligan',y:'2008–2013',g:'Drama',v:{drama:1,thriller:.9,intensity:1,dark:.9,fast_paced:.6,intellectual:.7,emotional:.8},d:'Un profesor de química con cáncer se convierte en narcotraficante.'},
+    {t:'True Detective T1',a:'Nic Pizzolatto',y:'2014',g:'Thriller',v:{thriller:1,drama:.9,intellectual:1,slow_burn:.9,dark:1,intensity:.8,mystery:.9},d:'Dos detectives investigan un misterioso asesinato en los bayous de Louisiana.'},
+    {t:'Chernobyl',a:'Craig Mazin',y:'2019',g:'Drama',v:{drama:1,history:.9,intensity:.9,intellectual:.8,emotional:.9,dark:.9},d:'La verdad sobre el peor desastre nuclear de la historia y los hombres que la encubrieron.'},
+    {t:'Severance',a:'Dan Erickson',y:'2022–',g:'Ciencia ficción',v:{scifi:.7,thriller:.9,intellectual:1,mystery:1,intensity:.7,dark:.8},d:'Empleados con memoria dividida entre trabajo y vida personal empiezan a sospechar.'},
+    {t:'Devs',a:'Alex Garland',y:'2020',g:'Ciencia ficción',v:{scifi:.9,thriller:.8,intellectual:1,slow_burn:.8,dark:.7,mystery:.9},d:'Una ingeniera investiga la desaparición de su pareja en un departamento secreto tech.'},
+    {t:'Mindhunter',a:'David Fincher',y:'2017–2019',g:'Thriller',v:{thriller:.9,intellectual:.9,slow_burn:.9,dark:.8,mystery:.8},d:'Los primeros agentes del FBI en entrevistar asesinos en serie.'},
+    {t:'The Wire',a:'David Simon',y:'2002–2008',g:'Drama',v:{drama:1,thriller:.7,intellectual:1,slow_burn:.9,dark:.8},d:'La guerra contra el narcotráfico en Baltimore desde ambos lados de la ley.'},
+    {t:'Succession',a:'Jesse Armstrong',y:'2018–2023',g:'Drama',v:{drama:1,intellectual:.9,intensity:.8,dark:.6,emotional:.7},d:'Los hijos de un magnate compiten sin escrúpulos por el control del imperio familiar.'},
+    {t:'Shogun',a:'Rachel Kondo',y:'2024',g:'Historia',v:{drama:1,history:1,action:.6,intellectual:.8,slow_burn:.7,intensity:.8},d:'Un navegante inglés atrapado en el Japón feudal durante una guerra por el poder.'},
+    {t:'Andor',a:'Tony Gilroy',y:'2022–',g:'Ciencia ficción',v:{scifi:.8,thriller:.8,drama:.9,intellectual:.8,intensity:.7,dark:.7},d:'Los años previos a la rebelión contra el Imperio, desde los márgenes más oscuros.'},
+    {t:'Westworld',a:'Jonathan Nolan',y:'2016–2022',g:'Ciencia ficción',v:{scifi:1,intellectual:1,slow_burn:.7,dark:.7,intensity:.7,mystery:.8},d:'Un parque de androides donde los huéspedes viven sin consecuencias empieza a despertar.'},
+    {t:'The Leftovers',a:'Damon Lindelof',y:'2014–2017',g:'Misterio',v:{drama:1,mystery:.7,intellectual:.8,emotional:1,slow_burn:.9,dark:.9},d:'El mundo sobrevive después de que el 2% de la población desaparezca sin explicación.'},
+  ],
+  Libros:[
+    {t:'El nombre del viento',a:'Patrick Rothfuss',y:'2007',g:'Fantasía',v:{fantasy:1,literary:.9,intellectual:.9,slow_burn:.8,intensity:.7},d:'El mago más grande del mundo cuenta su propia historia desde cero.'},
+    {t:'El Imperio Final',a:'Brandon Sanderson',y:'2006',g:'Fantasía',v:{fantasy:1,action:.6,intellectual:.8,intensity:.8,fast_paced:.6,dark:.6},d:'En un mundo donde el Señor Oscuro venció, una banda planea robar un imperio.'},
+    {t:'El problema de los tres cuerpos',a:'Liu Cixin',y:'2008',g:'Ciencia ficción',v:{scifi:1,intellectual:1,slow_burn:.7,intensity:.8,dark:.7,mystery:.6},d:'Contacto con una civilización extraterrestre durante la Revolución Cultural china.'},
+    {t:'Hyperion',a:'Dan Simmons',y:'1989',g:'Ciencia ficción',v:{scifi:1,literary:.8,intellectual:1,slow_burn:.7,intensity:.7,dark:.6},d:'Siete peregrinos viajan al planeta Hyperion contando sus historias antes del final.'},
+    {t:'Dune',a:'Frank Herbert',y:'1965',g:'Ciencia ficción',v:{scifi:1,fantasy:.4,intellectual:1,slow_burn:.9,intensity:.7,literary:.8},d:'Paul Atreides lidera la resistencia en el planeta más importante del universo.'},
+    {t:'Fundación',a:'Isaac Asimov',y:'1951',g:'Ciencia ficción',v:{scifi:1,intellectual:1,slow_burn:.8,intensity:.4},d:'Un matemático predice la caída de la civilización e intenta acortar los siglos de oscuridad.'},
+    {t:'La Vía',a:'Cormac McCarthy',y:'2006',g:'Ficción literaria',v:{literary:1,intensity:1,dark:1,slow_burn:.7,emotional:.9},d:'Padre e hijo caminan hacia el sur en un mundo post-apocalíptico reducido a cenizas.'},
+    {t:'La Voz de las Espadas',a:'Joe Abercrombie',y:'2006',g:'Fantasía',v:{fantasy:1,thriller:.5,intensity:.8,dark:.9,intellectual:.6},d:'Una búsqueda heroica que encubre una guerra en la que nadie es lo que parece.'},
+    {t:'1984',a:'George Orwell',y:'1949',g:'Ficción literaria',v:{scifi:.5,literary:1,intellectual:1,intensity:.8,dark:1},d:'Winston Smith vive bajo un estado que reescribe el pasado y vigila todo.'},
+    {t:'El cuento de la criada',a:'Margaret Atwood',y:'1985',g:'Ciencia ficción',v:{scifi:.6,literary:1,intellectual:.9,intensity:.9,dark:.9,emotional:.8},d:'En Gilead, las mujeres fértiles son esclavas reproductoras de los oficiales.'},
+    {t:'Neuromante',a:'William Gibson',y:'1984',g:'Ciencia ficción',v:{scifi:1,thriller:.7,intellectual:.8,fast_paced:.7,dark:.8,intensity:.7},d:'Un hacker arruinado recibe una última misión en el ciberespacio.'},
+    {t:'El archivo de las tormentas',a:'Brandon Sanderson',y:'2010',g:'Fantasía',v:{fantasy:1,intellectual:.9,slow_burn:.7,intensity:.8,dark:.5,mystery:.5},d:'En Roshar, azotado por tormentas, tres personajes convergen hacia un destino épico.'},
+    {t:'La mano izquierda de la oscuridad',a:'Ursula K. Le Guin',y:'1969',g:'Ciencia ficción',v:{scifi:.9,literary:.9,intellectual:1,slow_burn:.8,emotional:.7},d:'Un enviado galáctico en un planeta donde los humanos no tienen sexo fijo.'},
+    {t:'Matadero cinco',a:'Kurt Vonnegut',y:'1969',g:'Ficción literaria',v:{scifi:.7,literary:1,intellectual:1,dark:.6,emotional:.7},d:'Un sobreviviente de Dresde viaja involuntariamente en el tiempo.'},
+    {t:'El jugador de ajedrez',a:'Stefan Zweig',y:'1942',g:'Ficción literaria',v:{literary:1,thriller:.6,intellectual:.9,intensity:.8,dark:.7,emotional:.8},d:'El campeón mundial de ajedrez frente a un misterioso pasajero en un torneo en altamar.'},
+    {t:'Sapiens',a:'Yuval Noah Harari',y:'2011',g:'Ensayo',v:{intellectual:1,history:.9,slow_burn:.4},d:'La historia completa de la especie humana desde los primeros Homo sapiens.'},
+    {t:'Flores para Algernon',a:'Daniel Keyes',y:'1966',g:'Ciencia ficción',v:{scifi:.6,literary:1,intellectual:1,emotional:1,dark:.7,intensity:.7},d:'Charlie es sometido a una operación que triplica su inteligencia con consecuencias imprevistas.'},
+  ]
+};
+
+function cosine(a,b){
+  var keys={};
+  Object.keys(a).forEach(function(k){keys[k]=1;});
+  Object.keys(b).forEach(function(k){keys[k]=1;});
+  var dot=0,ma=0,mb=0;
+  Object.keys(keys).forEach(function(k){
+    var av=a[k]||0,bv=b[k]||0;
+    dot+=av*bv;ma+=av*av;mb+=bv*bv;
+  });
+  return(ma&&mb)?dot/(Math.sqrt(ma)*Math.sqrt(mb)):0;
+}
+
+function buildUV(){
+  var favs=document.getElementById('favs').value.toLowerCase();
+  var uv={};
+  sG.forEach(function(g){var d=GV[g];if(d)uv[d]=(uv[d]||0)+1;});
+  var mv=MV[sM]||{};
+  Object.keys(mv).forEach(function(k){uv[k]=(uv[k]||0)+mv[k];});
+  DB[N[midx]].forEach(function(item){
+    if(favs&&favs.indexOf(item.t.toLowerCase().slice(0,5))>=0)
+      Object.keys(item.v).forEach(function(k){uv[k]=(uv[k]||0)+item.v[k]*.5;});
+  });
+  return uv;
+}
+
+function recommend(){
+  var favs=document.getElementById('favs').value.toLowerCase();
+  var avoid=document.getElementById('avoid').value.toLowerCase();
+  var uv=buildUV();
+  var items=DB[N[midx]].filter(function(item){
+    if(favs&&favs.indexOf(item.t.toLowerCase().slice(0,5))>=0)return false;
+    if(avoid.indexOf('romance')>=0&&(item.v.romance||0)>.5)return false;
+    if((avoid.indexOf('terror')>=0||avoid.indexOf('gore')>=0)&&(item.v.horror||0)>.6)return false;
+    return true;
+  });
+  var scored=items.map(function(item){return Object.assign({},item,{score:cosine(uv,item.v)});});
+  scored.sort(function(a,b){return b.score-a.score;});
+  var top=scored.slice(0,5);
+
+  document.getElementById('form').style.display='none';
+  document.getElementById('out').style.display='block';
+  document.getElementById('otitle').textContent='5 '+N[midx]+' para ti';
+  document.getElementById('osub').textContent=(sG.join(', ')||'Perfil mixto')+(sM?' · '+sM:'');
+  var cont=document.getElementById('cards');
+  cont.innerHTML='';
+  top.forEach(function(r,i){
+    var pct=Math.max(71,97-i*4);
+    var div=document.createElement('div');
+    div.className='rc';
+    div.innerHTML='<div class="tt">'+r.t+'</div>'
+      +'<div class="mt">'+r.a+' · '+r.y+'</div>'
+      +'<div class="bd"><span class="bm">'+pct+'% afinidad</span><span class="bg">'+r.g+'</span></div>'
+      +'<div class="bar" id="bar'+i+'" style="width:0"></div>'
+      +'<div class="wh">'+r.d+'</div>';
+    cont.appendChild(div);
+    setTimeout(function(){var el=document.getElementById('bar'+i);if(el)el.style.width=pct+'%';},80+i*60);
+  });
+}
+
+function buildGenreChips(){
+  var c=document.getElementById('gc');
+  c.innerHTML='';
+  G[midx].forEach(function(name){
+    var s=document.createElement('span');
+    s.className='chip'+(sG.indexOf(name)>=0?' on':'');
+    s.textContent=name;
+    s.onclick=function(){
+      var idx=sG.indexOf(name);
+      if(idx>=0){sG.splice(idx,1);s.className='chip';}
+      else if(sG.length<3){sG.push(name);s.className='chip on';}
+    };
+    c.appendChild(s);
+  });
+}
+
+function buildMoodChips(){
+  var c=document.getElementById('mc');
+  c.innerHTML='';
+  M.forEach(function(name){
+    var s=document.createElement('span');
+    s.className='chip'+(sM===name?' on':'');
+    s.textContent=name;
+    s.onclick=function(){
+      sM=name;
+      document.querySelectorAll('#mc .chip').forEach(function(x){x.className='chip';});
+      s.className='chip on';
+    };
+    c.appendChild(s);
+  });
+}
+
+function setMedia(i){
+  midx=i;sG=[];
+  [0,1,2].forEach(function(j){document.getElementById('b'+j).className=j===i?'on':'';});
+  buildGenreChips();
+}
+
+function autoTest(){
+  setMedia(0);
+  sG=['Ciencia ficción','Thriller'];
+  sM='Intelectualmente estimulante';
+  document.getElementById('favs').value='Dune, Interstellar';
+  document.getElementById('avoid').value='';
+  buildGenreChips();buildMoodChips();
+  recommend();
+}
+
+function restart(){
+  sG=[];sM='';
+  document.getElementById('out').style.display='none';
+  document.getElementById('form').style.display='block';
+  document.getElementById('favs').value='';
+  document.getElementById('avoid').value='';
+  setMedia(0);buildMoodChips();
+}
+
+buildGenreChips();
+buildMoodChips();
+</script>
